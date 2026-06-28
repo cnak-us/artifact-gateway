@@ -1,0 +1,28 @@
+{{/*
+Dex custom web assets — templates, static CSS, and theme files.
+Mounted into the Dex pod at /srv/dex/web via volume mounts.
+All files stored as binaryData to avoid YAML escaping issues with Go template syntax in HTML.
+*/}}
+{{- if .Values.dex.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "artifact-gateway.fullname" . }}-dex-web
+  labels:
+    {{- include "artifact-gateway.labels" . | nindent 4 }}
+binaryData:
+  robots.txt: {{ "User-agent: *\nDisallow: /\n" | b64enc }}
+  main.css: {{ .Files.Get "files/dex-theme/main.css" | b64enc }}
+  styles.css: {{ .Files.Get "files/dex-theme/styles.css" | b64enc }}
+  header.html: {{ .Files.Get "files/dex-theme/header.html" | b64enc }}
+  footer.html: {{ .Files.Get "files/dex-theme/footer.html" | b64enc }}
+  login.html: {{ .Files.Get "files/dex-theme/login.html" | b64enc }}
+  password.html: {{ .Files.Get "files/dex-theme/password.html" | b64enc }}
+  approval.html: {{ .Files.Get "files/dex-theme/approval.html" | b64enc }}
+  error.html: {{ .Files.Get "files/dex-theme/error.html" | b64enc }}
+  device.html: {{ .Files.Get "files/dex-theme/device.html" | b64enc }}
+  device_success.html: {{ .Files.Get "files/dex-theme/device_success.html" | b64enc }}
+  oob.html: {{ .Files.Get "files/dex-theme/oob.html" | b64enc }}
+  logo.png: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=
+  favicon.png: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=
+{{- end }}

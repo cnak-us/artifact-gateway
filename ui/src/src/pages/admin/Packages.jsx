@@ -326,7 +326,10 @@ function PackageModal({ open, onClose, initial, creds, onSaved }) {
     : null;
 
   const canSave = (() => {
-    if (!form.slug || !form.path || !form.upstream_credential_id) return false;
+    if (!form.slug || !form.upstream_credential_id) return false;
+    // Release packages derive path from slug automatically; OCI packages must
+    // have an explicit path because it sets the customer-visible OCI prefix.
+    if (!isRelease && !form.path) return false;
     if (isRelease) {
       if (!form.github_repo || !repoRe.test(form.github_repo.trim())) return false;
     } else if (isMulti) {
@@ -347,6 +350,7 @@ function PackageModal({ open, onClose, initial, creds, onSaved }) {
         body.github_repo = body.github_repo.trim();
         body.release_pattern = (body.release_pattern || 'latest').trim();
         body.asset_pattern = (body.asset_pattern || '*').trim();
+        if (!body.path) body.path = 'downloads/' + body.slug.trim();
       } else {
         body.source = 'oci';
         // Strip release-only fields so we don't send noise to the OCI path.
@@ -389,11 +393,13 @@ function PackageModal({ open, onClose, initial, creds, onSaved }) {
         />
 
         <Input
-          label="Path *"
+          label={isRelease ? 'Path' : 'Path *'}
           value={form.path}
           onChange={set('path')}
-          placeholder={isRelease ? 'cnak' : 'containers/cnak-core'}
-          hint="Slug-style path under the gateway hostname (no leading slash). Used in download URLs."
+          placeholder={isRelease ? 'downloads/cnak-cli' : 'containers/cnak-core'}
+          hint={isRelease
+            ? 'Optional. Defaults to downloads/<slug> if left empty.'
+            : 'Slug-style path under the gateway hostname (no leading slash). Used in OCI pull URLs.'}
         />
 
         <Input

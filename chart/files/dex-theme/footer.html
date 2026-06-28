@@ -1,0 +1,318 @@
+    </div>
+
+    <footer class="theme-footer">
+      <div class="theme-footer__inner">
+        <svg class="theme-footer__logo" aria-hidden="true" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 3L33.29 9.4L36.57 23.81L27.38 35.32L12.62 35.32L3.43 23.81L6.71 9.4Z"
+                stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"/>
+          <circle cx="20" cy="20" r="5" stroke="currentColor" stroke-width="2.5" fill="none"/>
+          <circle cx="20" cy="20" r="10" stroke="currentColor" stroke-width="1.5" opacity="0.5" fill="none"/>
+          <circle cx="20" cy="20" r="2.5" fill="currentColor"/>
+          <line x1="20" y1="20" x2="28" y2="13" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span>CLOUD NATIVE AWARENESS KIT</span>
+      </div>
+    </footer>
+
+    <!-- Classification banner (bottom) -->
+    <div class="theme-classification" id="classification-bottom"></div>
+
+    <!-- Topographic contour background — marching squares algorithm
+         Ported from crummy-llc/src/components/TopographicCanvas + utils/noise.js
+         Adapted for CNAK dark theme colors -->
+    <script>
+      (function() {
+        var canvas = document.getElementById('topo-canvas');
+        if (!canvas) return;
+
+        var SEED = 42.7;
+        var SCALE = 0.004;
+        var NUM_LEVELS = 24;
+        var CELL = 2;
+
+        function noise2D(x, y, seed) {
+          var s = seed || 0;
+          return (
+            Math.sin(x * 1.2 + s * 1.7) * Math.cos(y * 0.9 + s * 2.3) +
+            Math.sin(x * 0.7 + y * 1.1 + s) * 0.8 +
+            Math.cos(x * 1.8 - y * 0.6 + s * 0.5) * 0.6 +
+            Math.sin((x + y) * 0.5 + s * 3.1) * 0.5 +
+            Math.cos(x * 2.1 + y * 1.7 + s * 1.2) * 0.3 +
+            Math.sin(x * 0.3 - y * 2.2 + s * 0.8) * 0.4
+          );
+        }
+
+        function fbm(x, y, seed) {
+          var val = 0, amp = 1, freq = 1;
+          for (var i = 0; i < 5; i++) {
+            val += noise2D(x * freq, y * freq, seed + i * 13.7) * amp;
+            amp *= 0.5;
+            freq *= 2.0;
+          }
+          return val;
+        }
+
+        function render() {
+          var dpr = window.devicePixelRatio || 1;
+          var rect = canvas.getBoundingClientRect();
+          // Cap physical pixels — browsers reject canvases above ~16k px on a side
+          var MAX_PX = 8192;
+          var w = Math.min(Math.round(rect.width * dpr), MAX_PX);
+          var h = Math.min(Math.round(rect.height * dpr), MAX_PX);
+          if (w === 0 || h === 0) return;
+
+          try {
+            canvas.width = w;
+            canvas.height = h;
+          } catch (e) { return; }
+          var ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          ctx.scale(dpr, dpr);
+
+          var cw = rect.width;
+          var ch = rect.height;
+
+          // Transparent background — contour lines only, body provides the bg color
+          ctx.clearRect(0, 0, cw, ch);
+
+          // Build noise field
+          var cols = Math.ceil(cw / CELL);
+          var rows = Math.ceil(ch / CELL);
+          var field = new Float32Array(cols * rows);
+          var minVal = Infinity, maxVal = -Infinity;
+
+          for (var iy = 0; iy < rows; iy++) {
+            for (var ix = 0; ix < cols; ix++) {
+              var v = fbm(ix * CELL * SCALE, iy * CELL * SCALE, SEED);
+              field[iy * cols + ix] = v;
+              if (v < minVal) minVal = v;
+              if (v > maxVal) maxVal = v;
+            }
+          }
+
+          var range = maxVal - minVal || 1;
+          function getVal(ix, iy) {
+            if (ix < 0 || ix >= cols || iy < 0 || iy >= rows) return 0;
+            return (field[iy * cols + ix] - minVal) / range;
+          }
+
+          // Contour colors — very subtle, barely visible like a faint grid texture
+          var isLL = document.documentElement.classList.contains('low-light');
+          var contourRgb = isLL ? '160, 30, 30' : '61, 113, 217';
+          var contourAlphaBase = isLL ? 0.3 : 0.12;
+
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          for (var level = 0; level < NUM_LEVELS; level++) {
+            var threshold = (level + 1) / (NUM_LEVELS + 1);
+            var alpha = contourAlphaBase + Math.sin(level * 0.5) * 0.02;
+
+            ctx.strokeStyle = 'rgba(' + contourRgb + ', ' + alpha + ')';
+            ctx.lineWidth = 0.8;
+
+            ctx.beginPath();
+            for (iy = 0; iy < rows - 1; iy++) {
+              for (ix = 0; ix < cols - 1; ix++) {
+                var tl = getVal(ix, iy);
+                var tr = getVal(ix + 1, iy);
+                var br = getVal(ix + 1, iy + 1);
+                var bl = getVal(ix, iy + 1);
+
+                var config =
+                  (tl >= threshold ? 8 : 0) |
+                  (tr >= threshold ? 4 : 0) |
+                  (br >= threshold ? 2 : 0) |
+                  (bl >= threshold ? 1 : 0);
+
+                if (config === 0 || config === 15) continue;
+
+                var x = ix * CELL;
+                var y = iy * CELL;
+                var s = CELL;
+
+                // Interpolated edge crossings
+                var iT = [x + ((threshold - tl) / (tr - tl)) * s, y];
+                var iR = [x + s, y + ((threshold - tr) / (br - tr)) * s];
+                var iB = [x + ((threshold - bl) / (br - bl)) * s, y + s];
+                var iL = [x, y + ((threshold - tl) / (bl - tl)) * s];
+
+                var segs;
+                switch (config) {
+                  case 1:  segs = [[iB, iL]]; break;
+                  case 2:  segs = [[iR, iB]]; break;
+                  case 3:  segs = [[iR, iL]]; break;
+                  case 4:  segs = [[iT, iR]]; break;
+                  case 5:  segs = [[iT, iL], [iR, iB]]; break;
+                  case 6:  segs = [[iT, iB]]; break;
+                  case 7:  segs = [[iT, iL]]; break;
+                  case 8:  segs = [[iL, iT]]; break;
+                  case 9:  segs = [[iB, iT]]; break;
+                  case 10: segs = [[iL, iB], [iT, iR]]; break;
+                  case 11: segs = [[iR, iT]]; break;
+                  case 12: segs = [[iL, iR]]; break;
+                  case 13: segs = [[iB, iR]]; break;
+                  case 14: segs = [[iL, iB]]; break;
+                  default: continue;
+                }
+
+                for (var si = 0; si < segs.length; si++) {
+                  ctx.moveTo(segs[si][0][0], segs[si][0][1]);
+                  ctx.lineTo(segs[si][1][0], segs[si][1][1]);
+                }
+              }
+            }
+            ctx.stroke();
+          }
+
+          // No grain or vignette — keep it clean and subtle
+        }
+
+        // Debounced resize (200ms — render is expensive).
+        // Observe the parent element, NOT the canvas — setting canvas.width/height
+        // triggers a ResizeObserver on the canvas itself, causing infinite re-renders.
+        var resizeTimer;
+        function onResize() {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(render, 200);
+        }
+
+        var target = canvas.parentElement || document.body;
+        if (window.ResizeObserver) {
+          new ResizeObserver(onResize).observe(target);
+        } else {
+          window.addEventListener('resize', onResize);
+        }
+        render();
+      })();
+    </script>
+
+    <!-- Panel border glow — cursor-tracking glow confined to the border (rAF-throttled) -->
+    <script>
+      (function() {
+        var panels = document.querySelectorAll('.theme-panel');
+        panels.forEach(function(panel) {
+          var overlay = document.createElement('div');
+          overlay.className = 'theme-panel__spotlight';
+          panel.insertBefore(overlay, panel.firstChild);
+
+          var rafId = 0;
+          panel.addEventListener('mousemove', function(e) {
+            cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(function() {
+              var rect = panel.getBoundingClientRect();
+              var x = e.clientX - rect.left;
+              var y = e.clientY - rect.top;
+              var glowColor = document.documentElement.classList.contains('low-light')
+                ? 'rgba(160, 30, 30, 0.4)' : 'rgba(61, 113, 217, 0.4)';
+              overlay.style.background = 'radial-gradient(circle 200px at ' + x + 'px ' + y + 'px, ' + glowColor + ', transparent)';
+              overlay.style.opacity = '1';
+            });
+          });
+
+          panel.addEventListener('mouseleave', function() {
+            cancelAnimationFrame(rafId);
+            overlay.style.opacity = '0';
+          });
+        });
+      })();
+    </script>
+
+    <!-- Fetch classification config and backend health from the public API.
+         Dex may run on a different subdomain or port than the frontend, so we try
+         multiple URLs with cascading fallback:
+         1. Same origin (relative) — works behind shared reverse proxy / single-domain ingress
+         2. Strip "auth." subdomain prefix — multi-subdomain ingress (auth.cnak.dev → cnak.dev)
+         3. Same host, default port — Docker Compose (Dex :5557, Caddy :80)
+         4. Direct backend :8180 — Docker Compose dev -->
+    <script>
+      (function() {
+        var topEl = document.getElementById('classification-top');
+        var bottomEl = document.getElementById('classification-bottom');
+        var statusBadge = document.getElementById('backend-status');
+        var statusLabel = statusBadge ? statusBadge.querySelector('.theme-header__status-label') : null;
+
+        function hideClassification() {
+          if (topEl) topEl.style.display = 'none';
+          if (bottomEl) bottomEl.style.display = 'none';
+        }
+
+        function applyClassification(cfg) {
+          if (!cfg || !cfg.enabled || !cfg.text) { hideClassification(); return; }
+          var show = cfg.position || 'both';
+          var els = { top: topEl, bottom: bottomEl };
+          Object.keys(els).forEach(function(pos) {
+            if (!els[pos]) return;
+            if (show === 'both' || show === pos) {
+              els[pos].textContent = cfg.text;
+              els[pos].style.backgroundColor = cfg.bgColor || '#007a33';
+              els[pos].style.color = cfg.textColor || '#ffffff';
+              els[pos].style.display = '';
+            } else {
+              els[pos].style.display = 'none';
+            }
+          });
+        }
+
+        function setStatus(state) {
+          if (!statusBadge) return;
+          statusBadge.setAttribute('data-status', state);
+          if (statusLabel) {
+            var labels = { online: 'Connected', offline: 'Disconnected', checking: 'Checking' };
+            statusLabel.textContent = labels[state] || state;
+          }
+        }
+
+        // Build candidate base URLs in priority order
+        var proto = window.location.protocol + '//';
+        var host = window.location.hostname;
+        var port = window.location.port;
+        var bases = [''];  // 1. Same origin (relative)
+
+        // 2. If Dex is on auth.* or dex.* subdomain, try the base domain (frontend public URL)
+        if (host.indexOf('auth.') === 0) {
+          bases.push(proto + host.substring(5));
+        } else if (host.indexOf('dex.') === 0) {
+          bases.push(proto + host.substring(4));
+        }
+
+        // 3. Caddy frontend on port 80 (Docker Compose — Dex on :5557, Caddy on :80)
+        if (port && port !== '80' && port !== '443') {
+          bases.push(proto + host);
+        }
+
+        // 4. Fallback: direct backend port (Docker Compose dev)
+        bases.push(proto + host + ':8180');
+
+        // Fetch with 4-second timeout to avoid hanging on unreachable hosts
+        function fetchWithTimeout(url, ms) {
+          var controller = new AbortController();
+          var timer = setTimeout(function() { controller.abort(); }, ms || 4000);
+          return fetch(url, { signal: controller.signal })
+            .then(function(r) { clearTimeout(timer); return r; })
+            .catch(function(e) { clearTimeout(timer); return Promise.reject(e); });
+        }
+
+        // Try each base URL until one succeeds
+        function tryEndpoint(endpoint, onSuccess, onAllFail, index) {
+          index = index || 0;
+          if (index >= bases.length) { if (onAllFail) onAllFail(); return; }
+          fetchWithTimeout(bases[index] + endpoint, 4000)
+            .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+            .then(onSuccess)
+            .catch(function() { tryEndpoint(endpoint, onSuccess, onAllFail, index + 1); });
+        }
+
+        // ── Classification banner ──
+        tryEndpoint('/api/settings/classification', applyClassification, hideClassification);
+
+        // ── Backend health check → status badge ──
+        tryEndpoint(
+          '/api/health',
+          function() { setStatus('online'); },
+          function() { setStatus('offline'); }
+        );
+      })();
+    </script>
+  </body>
+</html>

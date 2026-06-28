@@ -30,4 +30,8 @@ data:
   {{- $dexClient := include "artifact-gateway.dexGatewayClient" . | fromYaml }}
   DEX_ISSUER_URL: {{ .Values.dex.config.issuer | quote }}
   DEX_CLIENT_ID: {{ $dexClient.id | quote }}
+  {{- /* In-cluster discovery URL so pods reach dex directly without going
+       through the external hostname (which may fail TLS or timeout via proxy).
+       The public issuer URL (DEX_ISSUER_URL) is still used for token validation. */}}
+  DEX_DISCOVERY_URL: {{ printf "http://%s-dex.%s.svc.cluster.local:%d" (include "artifact-gateway.fullname" .) .Release.Namespace (.Values.dex.service.ports.http.port | int) | quote }}
   {{- end }}

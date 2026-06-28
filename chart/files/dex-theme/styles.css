@@ -1,0 +1,694 @@
+/* CNAK Dex Theme — Matches frontend design system (index.css dark mode)
+   Incorporates landing page effects: grid overlay, radial glows, cursor spotlight, pulse-glow */
+
+:root {
+  /* Backgrounds — from .dark CSS variables */
+  --g-canvas: #111217;        /* rgb(17, 18, 23) */
+  --g-primary: #181b1f;       /* rgb(24, 27, 31) */
+  --g-secondary: #22252b;     /* rgb(34, 37, 43) */
+  --g-elevated: #22252b;      /* rgb(34, 37, 43) */
+
+  /* Text */
+  --g-text: #ccccdc;                    /* rgb(204, 204, 220) */
+  --g-text-secondary: rgba(204, 204, 220, 0.65);
+  --g-text-disabled: rgba(204, 204, 220, 0.61);
+  --g-text-link: #6e9fff;              /* rgb(110, 159, 255) */
+
+  /* Borders */
+  --g-border-weak: rgba(204, 204, 220, 0.12);
+  --g-border-medium: rgba(204, 204, 220, 0.20);
+  --g-border-strong: rgba(204, 204, 220, 0.30);
+
+  /* Accent */
+  --g-accent: #3d71d9;        /* rgb(61, 113, 217) */
+  --g-accent-text: #6e9fff;   /* rgb(110, 159, 255) */
+  --g-accent-hover: #4a7de0;
+
+  /* Semantic */
+  --g-red: #d10e5c;           /* rgb(209, 14, 92) */
+  --g-red-text: #ff5286;      /* rgb(255, 82, 134) */
+  --g-green: #1a7f4b;         /* rgb(26, 127, 75) */
+  --g-green-text: #6ccf8e;    /* rgb(108, 207, 142) */
+  --g-orange: #ff9900;
+  --g-orange-text: #fbad37;
+
+  /* Shadows — from .dark shadow vars */
+  --g-shadow-z1: 0px 1px 2px rgba(1, 4, 9, 0.75);
+  --g-shadow-z2: 0px 4px 8px rgba(1, 4, 9, 0.75);
+
+  /* Actions */
+  --g-action-hover: rgba(204, 204, 220, 0.16);
+}
+
+/* ══════════════════════════════════════════════════════════
+   Low-light / NVIS — red-on-black (activated via ?ll=true)
+   ══════════════════════════════════════════════════════════ */
+.low-light {
+  --g-canvas: #000000;
+  --g-primary: #000000;
+  --g-secondary: #000000;
+  --g-elevated: #000000;
+
+  --g-text: rgb(180, 40, 40);
+  --g-text-secondary: rgba(160, 35, 35, 0.72);
+  --g-text-disabled: rgba(140, 30, 30, 0.55);
+  --g-text-link: rgb(200, 55, 55);
+
+  --g-border-weak: rgba(140, 25, 25, 0.18);
+  --g-border-medium: rgba(160, 30, 30, 0.28);
+  --g-border-strong: rgba(180, 40, 40, 0.38);
+
+  --g-accent: rgb(160, 30, 30);
+  --g-accent-text: rgb(200, 55, 55);
+  --g-accent-hover: rgb(180, 40, 40);
+
+  --g-red: rgb(180, 25, 25);
+  --g-red-text: rgb(220, 55, 55);
+  --g-green: rgb(120, 30, 20);
+  --g-green-text: rgb(160, 45, 35);
+  --g-orange: rgb(160, 50, 15);
+  --g-orange-text: rgb(190, 65, 25);
+
+  --g-shadow-z1: 0px 1px 2px rgba(0, 0, 0, 0.85);
+  --g-shadow-z2: 0px 4px 8px rgba(0, 0, 0, 0.85);
+
+  --g-action-hover: rgba(160, 30, 30, 0.18);
+}
+
+/* Low-light animation overrides — red spectrum */
+.low-light .theme-header__logo-svg {
+  animation: none;
+  filter: drop-shadow(0 0 8px rgba(160, 30, 30, 0.3));
+}
+
+.low-light .theme-header__status-ping {
+  background-color: rgb(160, 30, 30);
+}
+
+.low-light .theme-header__status-dot {
+  background-color: rgb(140, 25, 25);
+}
+
+.low-light .theme-panel__spotlight {
+  display: none;
+}
+
+.low-light .theme-panel {
+  box-shadow: none;
+}
+
+.low-light .theme-header {
+  box-shadow: none;
+}
+
+/* ══════════════════════════════════════════════════════════
+   Animations — ported from landing page
+   ══════════════════════════════════════════════════════════ */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 8px rgba(61, 113, 217, 0.3)); }
+  50%      { opacity: 0.85; filter: drop-shadow(0 0 20px rgba(61, 113, 217, 0.5)); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.4; }
+}
+
+@keyframes ping {
+  75%, 100% { transform: scale(2); opacity: 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Page body ── */
+.theme-body {
+  background-color: var(--g-primary);
+  color: var(--g-text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Topographic contour background — canvas rendered via JS (marching squares) */
+#topo-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 1;
+}
+
+/* ══════════════════════════════════════════════════════════
+   Classification Banner — matches ClassificationBanner.jsx
+   "shrink-0 text-center text-sm font-bold py-1 tracking-wider"
+   Dynamic colors loaded via JS from /api/settings/classification
+   ══════════════════════════════════════════════════════════ */
+.theme-classification {
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 0.25rem 0;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1002;
+  /* Hidden until JS applies classification config from API */
+  display: none;
+}
+
+/* ══════════════════════════════════════════════════════════
+   Header — matches Header.jsx
+   "bg-g-secondary backdrop-blur-[10px] p-2 border-b
+    border-g-border-weak shadow-z1 flex items-center justify-between"
+   ══════════════════════════════════════════════════════════ */
+.theme-header {
+  background-color: var(--g-secondary);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--g-border-weak);
+  box-shadow: var(--g-shadow-z1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1001;
+}
+
+.theme-header__left {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-left: 0.5rem;
+}
+
+.theme-header__logo-svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--g-accent-text);
+  animation: pulse-glow 3s ease-in-out infinite;
+  will-change: filter;
+}
+
+.theme-header__title {
+  flex: 1;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--g-text);
+}
+
+.theme-header__right {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 0.5rem;
+}
+
+/* ── Backend status badge — square to match CNAK tactical design (2px radius) ── */
+.theme-header__status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 2px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+/* Status states — applied by JS */
+.theme-header__status-badge[data-status="online"] {
+  color: var(--g-text-secondary);
+  background-color: transparent;
+  border: 1px solid var(--g-border-weak);
+}
+
+.theme-header__status-badge[data-status="offline"] {
+  color: var(--g-red-text);
+  background-color: rgba(209, 14, 92, 0.15);
+  border: 1px solid rgba(209, 14, 92, 0.3);
+}
+
+.theme-header__status-badge[data-status="checking"] {
+  opacity: 0;
+}
+
+/* Status dot */
+.theme-header__status-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  transition: background-color 0.3s ease;
+}
+
+.theme-header__status-badge[data-status="online"] .theme-header__status-dot {
+  background-color: var(--g-text-disabled);
+}
+
+.theme-header__status-badge[data-status="offline"] .theme-header__status-dot {
+  background-color: var(--g-red-text);
+}
+
+.theme-header__status-badge[data-status="checking"] .theme-header__status-dot {
+  background-color: var(--g-text-disabled);
+}
+
+/* Ping ring for online state */
+.theme-header__status-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  opacity: 0;
+}
+
+.theme-header__status-badge[data-status="online"] .theme-header__status-ping {
+  display: none;
+}
+
+/* Hide the default Dex navbar (we use our own header) */
+.theme-navbar {
+  display: none;
+}
+
+/* ══════════════════════════════════════════════════════════
+   Dex container
+   ══════════════════════════════════════════════════════════ */
+.dex-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 3;
+  padding: 2rem 1rem;
+  background-color: transparent;
+}
+
+/* ══════════════════════════════════════════════════════════
+   Login Panel — card with spotlight effect
+   Matches AuthCallback.jsx card + SpotlightCard.jsx from landing
+   ══════════════════════════════════════════════════════════ */
+.theme-panel {
+  background-color: var(--g-secondary);
+  border: 1px solid var(--g-border-weak);
+  border-radius: 2px;
+  padding: 2rem;
+  width: 100%;
+  max-width: 400px;
+  position: relative;
+  z-index: 4;
+  box-shadow: var(--g-shadow-z2);
+}
+
+/* Mouse-tracking border glow — radial gradient masked to a 1px border ring */
+.theme-panel__spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease-in-out;
+  z-index: 0;
+  border-radius: 2px;
+  /* Mask: full rectangle minus an inset rectangle = border ring only */
+  -webkit-mask:
+    linear-gradient(#fff, #fff) content-box,
+    linear-gradient(#fff, #fff);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff, #fff) content-box,
+    linear-gradient(#fff, #fff);
+  mask-composite: exclude;
+  padding: 1px;
+}
+
+/* Panel logo icon — centered above form */
+.theme-panel__icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+.theme-panel__icon svg {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--g-accent-text);
+}
+
+.theme-panel__icon--error svg {
+  color: var(--g-red-text);
+}
+
+.theme-panel__icon--success svg {
+  color: var(--g-green-text);
+}
+
+/* ── Headings ── */
+.theme-heading {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--g-text);
+  margin: 0 0 0.25rem 0;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.theme-subheading {
+  font-size: 0.8125rem;
+  color: var(--g-text-secondary);
+  font-weight: 400;
+  text-align: center;
+  margin: 0 0 1.5rem 0;
+  position: relative;
+  z-index: 1;
+}
+
+.theme-heading--subtitle {
+  font-size: 0.8125rem;
+  color: var(--g-text-secondary);
+  font-weight: 400;
+  margin-top: 0.25rem;
+}
+
+/* ── Form inputs ── */
+.theme-form-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  background-color: var(--g-canvas);
+  border: 1px solid var(--g-border-medium);
+  border-radius: 2px;
+  color: var(--g-text);
+  font-size: 0.875rem;
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+}
+
+.theme-form-input:focus {
+  border-color: var(--g-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-accent) 25%, transparent);
+}
+
+.theme-form-input::placeholder {
+  color: var(--g-text-disabled);
+}
+
+/* ── Custom validation — replaces browser tooltip with subtle inline message ── */
+.theme-form-input:invalid:not(:focus):not(:placeholder-shown) {
+  border-color: var(--g-red);
+}
+
+.theme-form-row .theme-validation-msg {
+  display: none;
+  font-size: 0.75rem;
+  color: var(--g-red-text);
+  margin-top: 0.25rem;
+}
+
+.theme-form-row.is-invalid .theme-validation-msg {
+  display: block;
+}
+
+.theme-form-row.is-invalid .theme-form-input {
+  border-color: var(--g-red);
+}
+
+/* ── Form layout ── */
+.theme-form-row {
+  margin-bottom: 1rem;
+  position: relative;
+  z-index: 1;
+}
+
+.theme-form-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--g-text-secondary);
+  margin-bottom: 0.375rem;
+}
+
+/* ══════════════════════════════════════════════════════════
+   Buttons — matches frontend button patterns
+   ══════════════════════════════════════════════════════════ */
+.dex-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  cursor: pointer;
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  border-radius: 2px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+}
+
+.dex-btn-text {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* Primary — accent blue */
+.theme-btn--primary {
+  padding: 0.5rem 1rem;
+  background-color: var(--g-accent);
+  color: #fff;
+  border: 1px solid var(--g-accent);
+  border-radius: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.theme-btn--primary:hover {
+  background-color: var(--g-accent-hover);
+  border-color: var(--g-accent-hover);
+}
+
+/* Success — green */
+.theme-btn--success {
+  padding: 0.5rem 1rem;
+  gap: 0.375rem;
+  background-color: var(--g-green);
+  color: #fff;
+  border: 1px solid var(--g-green);
+  border-radius: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.theme-btn--success:hover { opacity: 0.9; }
+
+/* Secondary — outlined */
+.theme-btn--secondary {
+  padding: 0.5rem 1rem;
+  background-color: transparent;
+  color: var(--g-text-secondary);
+  border: 1px solid var(--g-border-medium);
+  border-radius: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.theme-btn--secondary:hover {
+  background-color: var(--g-action-hover);
+}
+
+/* Provider — matches SummaryCard style: bg-g-secondary border border-g-border-weak hover:border-g-accent-main/30 */
+.theme-btn-provider {
+  padding: 0.75rem 1rem;
+  gap: 0.75rem;
+  background-color: var(--g-primary);
+  color: var(--g-text);
+  border: 1px solid var(--g-border-weak);
+  border-radius: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.theme-btn-provider:hover {
+  background-color: var(--g-action-hover);
+  border-color: rgba(61, 113, 217, 0.3);
+}
+
+/* ── Back link ── */
+.theme-link-back {
+  margin-top: 1.25rem;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.theme-link-back a {
+  font-size: 0.8125rem;
+  color: var(--g-text-secondary);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.theme-link-back a:hover {
+  color: var(--g-accent-text);
+}
+
+/* ══════════════════════════════════════════════════════════
+   Error & Alert boxes — matches frontend alert pattern
+   "bg-g-red-main/20 border border-g-red-main/50 rounded p-4"
+   ══════════════════════════════════════════════════════════ */
+.dex-error-box,
+.theme-alert {
+  padding: 0.75rem;
+  border-radius: 2px;
+  margin-bottom: 1rem;
+  font-size: 0.8125rem;
+  position: relative;
+  z-index: 1;
+}
+
+.theme-alert--error,
+.dex-error-box {
+  background-color: rgba(209, 14, 92, 0.12);
+  border: 1px solid rgba(209, 14, 92, 0.35);
+  color: var(--g-red-text);
+}
+
+.theme-alert--info {
+  background-color: rgba(61, 113, 217, 0.12);
+  border: 1px solid rgba(61, 113, 217, 0.35);
+  color: var(--g-accent-text);
+}
+
+/* ── Lists (approval scopes) ── */
+.dex-list, .theme-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+.dex-list li, .theme-list li {
+  padding: 0.375rem 0.625rem;
+  border-left: 2px solid var(--g-accent);
+  margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--g-text-secondary);
+  background-color: rgba(61, 113, 217, 0.05);
+}
+
+/* ── Misc Dex classes ── */
+.dex-subtle-text {
+  color: var(--g-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.dex-separator, .theme-divider {
+  border: none;
+  border-top: 1px solid var(--g-border-weak);
+  margin: 1.25rem 0;
+}
+
+/* Hide Dex's default icon span */
+.dex-btn-icon { display: none; }
+
+/* Provider button icon — left-aligned in connector buttons */
+.dex-btn-icon--provider {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dex-btn-icon--provider svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--g-accent-text);
+}
+
+/* Inline button icon — inside action buttons (Authorize, etc.) */
+.dex-btn-icon--inline {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dex-btn-icon--inline svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* ── Button row (approval page) ── */
+.theme-btn-row {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.theme-btn-row form { flex: 1; }
+.theme-btn-row .dex-btn { width: 100%; }
+
+/* ══════════════════════════════════════════════════════════
+   Footer — small CNAK branding
+   ══════════════════════════════════════════════════════════ */
+.theme-footer {
+  text-align: center;
+  padding: 1.25rem;
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+}
+
+.theme-footer__inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  color: var(--g-text-disabled);
+  letter-spacing: 0.03em;
+}
+
+.theme-footer__logo {
+  width: 14px;
+  height: 14px;
+  color: var(--g-text-disabled);
+}
+
+/* ── Responsive ── */
+@media (max-width: 480px) {
+  .theme-panel {
+    margin: 1rem;
+    padding: 1.5rem;
+  }
+
+  .theme-header__title {
+    font-size: 1rem;
+  }
+
+  .theme-header__status-label {
+    display: none;
+  }
+}

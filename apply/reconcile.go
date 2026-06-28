@@ -415,6 +415,15 @@ func reconcilePackages(
 			continue
 		}
 
+		// github-release and gitlab-release packages don't route OCI traffic
+		// so they don't need a caller-supplied path, but the column is
+		// NOT NULL UNIQUE. Derive a stable default so multiple release
+		// packages can coexist without colliding on an empty string.
+		pkgPath := s.Path
+		if pkgPath == "" && source != "oci" {
+			pkgPath = "downloads/" + s.Slug
+		}
+
 		// When the spec declares containers, the package row's own
 		// upstream_repo is ignored — the per-container rows own the upstream
 		// repo. Write empty so the column doesn't lie about what's pulled.
@@ -423,7 +432,7 @@ func reconcilePackages(
 			upstreamRepo = ""
 		}
 		desired := store.Package{
-			Slug: s.Slug, Path: s.Path, UpstreamRepo: upstreamRepo,
+			Slug: s.Slug, Path: pkgPath, UpstreamRepo: upstreamRepo,
 			UpstreamCredentialID: credID, Kind: s.Kind,
 			DisplayName: s.DisplayName, Description: s.Description,
 			ReleaseNotesURL: s.ReleaseNotesURL, InstallInstructionsMD: s.InstallInstructionsMD,
